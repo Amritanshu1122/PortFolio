@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+html{scroll-behavior:smooth}
+body{@apply bg-bg text-ink font-sans;background-image:linear-gradient(#26334055 1px,transparent 1px),linear-gradient(90deg,#26334055 1px,transparent 1px);background-size:48px 48px}
+h1,h2,h3{@apply font-head font-bold}
+@layer components{
+.card{@apply rounded-xl border border-line bg-card p-6 transition hover:-translate-y-1 hover:border-teal}
+.btn{@apply inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 transition hover:border-teal}
+.tag{@apply rounded border border-line px-2 py-1 font-mono text-xs text-soft transition hover:border-sky hover:text-sky}
+}
+:focus-visible{outline:2px solid #2DD4BF;outline-offset:3px}
+dialog::backdrop{background:#000c}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+body{background-position:var(--gx,0) var(--gy,0)}
+.card{position:relative}
+.card::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;opacity:0;border:1px solid #2DD4BF;background:radial-gradient(260px at var(--mx,50%) var(--my,50%),#2DD4BF1c,transparent);transition:opacity .25s}
+.card:hover::after{opacity:1}
+.tag:hover{box-shadow:0 0 12px #38BDF866}
+.wait{opacity:0}
+.in{animation:rise .55s ease backwards}
+@keyframes rise{from{opacity:0;translate:0 24px}}
+.caret{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.pulse{animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.5}}
+.float{animation:float 6s ease-in-out infinite}
+@keyframes float{50%{translate:0 -10px}}
+.glow{box-shadow:0 0 14px -2px currentColor}
+.marker{box-shadow:0 0 12px #2DD4BF}
+.thumb img{transition:transform .35s}
+.card:hover .thumb img{transform:scale(1.05)}
+.btn svg{transition:translate .2s}
+.btn:hover svg{translate:3px 0}
+.btn:active{scale:.96}
+nav a[aria-current]{background:linear-gradient(#2DD4BF,#2DD4BF) 0 100%/0 2px no-repeat;transition:background-size .3s}
+nav a[aria-current=true]{background-size:100% 2px}
+.pop{animation:pop .25s ease}
+dialog[open]{animation:pop .25s ease}
+@keyframes pop{from{opacity:0;scale:.92}}
+input:focus,textarea:focus{border-color:#2DD4BF;box-shadow:0 0 0 3px #2DD4BF33;outline:none}
+input:user-invalid,textarea:user-invalid{border-color:#FBBF24;animation:shake .3s}
+@keyframes shake{25%{translate:-5px}75%{translate:5px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
