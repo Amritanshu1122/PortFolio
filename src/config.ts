@@ -7,6 +7,11 @@ export const profile = {
   linkedin: 'https://www.linkedin.com/in/amritanshu-mishra-272681251/',
   resumeId: '1mWpYmkCuDBI1J60ZSdwqUcntBTIj9wGB',
 };
+export const resume = {
+  view: `https://drive.google.com/file/d/${profile.resumeId}/view`,
+  download: `https://drive.google.com/uc?export=download&id=${profile.resumeId}`,
+};
+export const roles = ['Data Analytics', 'Product Analytics', 'AI & ML'];
 export const skills: [string, string[]][] = [
   ['Programming', ['Python', 'SQL', 'C']],
   ['Data Analytics', ['Excel', 'Power BI', 'Tableau', 'Pandas', 'NumPy', 'Exploratory Data Analysis', 'Data Visualization']],
@@ -14,20 +19,27 @@ export const skills: [string, string[]][] = [
   ['Web Development', ['HTML', 'CSS', 'JavaScript', 'React', 'TypeScript', 'Tailwind CSS']],
   ['Tools', ['Git', 'GitHub', 'VS Code', 'REST APIs']],
 ];
-export const projects = [
+export type Project = {
+  show: boolean; repo: string; code: string; title: string; category: string; text: string;
+  tech: string[]; demo: string; filters: string[];
+};
+type ProjectSeed = Omit<Project, 'code'>;
+const projectSeeds: ProjectSeed[] = [
   { show: true, repo: 'Cardiac-arrhythmia-detection', title: 'Cardiac Arrhythmia Detection', category: 'Healthcare AI and Deep Learning',
-    text: 'Research-oriented subtype detection using interpretable deep learning and clinical feature attribution.', tech: ['Python', 'TensorFlow', 'Deep Learning'], demo: '' },
+    text: 'Research-oriented subtype detection using interpretable deep learning and clinical feature attribution.', tech: ['Python', 'TensorFlow', 'Deep Learning'], demo: '', filters: ['AI & ML', 'Healthcare'] },
   { show: true, repo: 'Cybernexus', title: 'CyberNexus', category: 'Cybersecurity and Frontend Development',
-    text: 'AI-powered threat intelligence platform built collaboratively. My focus: frontend development and UI improvements.', tech: ['React', 'Supabase', 'Recharts'], demo: 'https://cybernexus-seven.vercel.app/' },
+    text: 'AI-powered threat intelligence platform built collaboratively. My focus: frontend development and UI improvements.', tech: ['React', 'Supabase', 'Recharts'], demo: 'https://cybernexus-seven.vercel.app/', filters: ['Web', 'Cybersecurity'] },
   { show: true, repo: 'Second-Life-Final', title: 'Second Life', category: 'Healthcare Web Application',
-    text: 'A healthcare-focused web application.', tech: ['Next.js', 'React', 'TypeScript'], demo: '' },
+    text: 'A healthcare-focused web application.', tech: ['Next.js', 'React', 'TypeScript'], demo: '', filters: ['Web', 'Healthcare'] },
   { show: true, repo: 'Construction-Site-Accident-Detection', title: 'Construction Site Accident Detection', category: 'Machine Learning and Data Analytics',
-    text: 'Python project exploring occupational accident analysis and workplace safety using OSHA data.', tech: ['Python', 'OSHA data'], demo: '' },
+    text: 'Python project exploring occupational accident analysis and workplace safety using OSHA data.', tech: ['Python', 'OSHA data'], demo: '', filters: ['AI & ML', 'Data Analytics'] },
   { show: true, // set false if you do not have permission to share this project
     repo: 'First-Attempt-Delivery-Date-Prediction', title: 'First Attempt Delivery Date Prediction', category: 'Data Analytics and Machine Learning',
     text: 'An end-to-end machine learning pipeline for predicting first delivery attempt dates using shipment characteristics, courier performance and historical tracking events. Includes data cleaning, exploratory data analysis, feature engineering, predictive modelling and model calibration.',
-    tech: ['Python', 'Pandas', 'NumPy', 'Scikit-learn', 'Machine Learning'], demo: '' },
-].map(p => ({ ...p, code: `${gh}/${p.repo}` }));
+    tech: ['Python', 'Pandas', 'NumPy', 'Scikit-learn', 'Machine Learning'], demo: '', filters: ['AI & ML', 'Data Analytics'] },
+];
+export const projects: Project[] = projectSeeds.map(p => ({ ...p, code: `${gh}/${p.repo}` }));
+export const projectFilters = ['All', 'AI & ML', 'Data Analytics', 'Web', 'Healthcare', 'Cybersecurity'];
 export const experience = [
   ['Bluestock Fintech', 'Data Analyst Intern', 'May to Jul 2026'],
   ['Infosys Springboard', 'Internship 6.0: Interactive Cyber Threat Visualization Dashboard', 'Feb to Apr 2026'],
@@ -61,4 +73,29 @@ export const certificates: [string, string, string, string, boolean][] = [
   ['Job Simulations', 'Data Analytics Job Simulation', 'Deloitte, via Forage', '16OjFtCSUH9am9hyZrwgXn0YhbWKzKV-9', false],
   ['Job Simulations', 'Solutions Architecture Job Simulation', 'Forage', '1qenbK72juZu6DDTl7Q9wibpvgor7IdBU', false],
   ['Job Simulations', 'Introduction to Data for Decision Makers', 'Forage', '1wZ6jPhfwcVAZauhHc_OKAo2lKvr6KqRP', false],
+];
+export const certificateFilters = ['All', 'Internships', 'Courses', 'Job Simulations', 'Achievements'];
+export const stats = {
+  projects: projects.filter(p => p.show).length,
+  internships: experience.length,
+  papers: papers.length,
+  certificates: certificates.length,
+};
+export const navSections = [
+  { id: 'about', label: 'About' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'experience', label: 'Experience' },
+  { id: 'research', label: 'Research' },
+  { id: 'certifications', label: 'Certificates' },
+  { id: 'contact', label: 'Contact' },
+];
+export const recruiterNavSections = [
+  { id: 'about', label: 'Summary' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'experience', label: 'Experience' },
+  { id: 'education', label: 'Education' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'research', label: 'Research' },
+  { id: 'contact', label: 'Contact' },
 ];
