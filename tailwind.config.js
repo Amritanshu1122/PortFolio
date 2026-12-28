@@ -1,3 +1,21 @@
-export default { content: ['./index.html', './src/**/*.{ts,tsx}'], theme: { extend: {
-  colors: { bg: '#0D1117', card: '#151B24', teal: '#2DD4BF', sky: '#38BDF8', ink: '#F1F5F9', soft: '#94A3B8', line: '#263340' },
-  fontFamily: { head: ['"Space Grotesk"', 'sans-serif'], sans: ['Inter', 'sans-serif'], mono: ['"IBM Plex Mono"', 'monospace'] } } } };
+export default {
+  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  theme: {
+    extend: {
+      colors: {
+        obsidian: '#09090B',
+        panel: '#18181B',
+        violet: { DEFAULT: '#8B5CF6', soft: '#C4B5FD' },
+        ink: '#FAFAFA',
+        soft: '#A1A1AA',
+        line: '#31263F',
+      },
+      fontFamily: {
+        head: ['"Space Grotesk"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', 'monospace'],
+      },
+    },
+  },
+  plugins: [],
+};

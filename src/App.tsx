@@ -1,170 +1,321 @@
-import type { ReactNode } from 'react';
-import { motion } from 'framer-motion';
-import { Github, Linkedin, Mail, MapPin, Download, ArrowRight, ExternalLink, Eye, GraduationCap, School, BookOpen, FileText, FlaskConical } from 'lucide-react';
-import Nav from './Nav';
-import { ScrollBar, Typing, useEffects } from './fx';
-import Certificates from './Certificates';
-import ContactForm from './ContactForm';
-import { profile, skills, projects, experience, papers, education } from './config';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useScroll } from 'framer-motion';
+import { ArrowUp, X } from 'lucide-react';
+import avatarAssistant from './assets/avatar-thumbsup.webp';
+import { skills } from './config';
+import { useActiveSection } from './lib/hooks';
+import About from './components/About';
+import { AvatarCompanion } from './components/Avatar';
+import Backdrop from './components/Backdrop';
+import Certificates from './components/Certificates';
+import Contact from './components/Contact';
+import Experience from './components/Experience';
+import Footer from './components/Footer';
+import Hero from './components/Hero';
+import Loader from './components/Loader';
+import Nav from './components/Nav';
+import Projects from './components/Projects';
+import RecruiterView from './components/RecruiterView';
+import Research from './components/Research';
+import Skills from './components/Skills';
+import { EASE, SectionHeading } from './components/ui';
 
-const rise = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true } };
-const Section = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => (
-  <motion.section {...rise} viewport={{ once: true, amount: 0.05 }} id={id} className="scroll-mt-16 py-20">
-    <h2 className="mb-8 text-3xl sm:text-5xl">{title}</h2>{children}
-  </motion.section>
-);
-const Hi = ({ children }: { children: ReactNode }) => <strong className="font-semibold text-teal">{children}</strong>;
-const bars = [35, 52, 44, 68, 60, 82, 95];
-const Chart = ({ seed = 0, tall = false }) => (
-  <div aria-hidden className={`flex items-end gap-2 border-b border-line ${tall ? 'h-64' : 'mb-5 h-20'}`}>
-    {bars.map((_, i) => (
-      <motion.span key={i} className="flex-1 rounded-t bg-gradient-to-t from-teal/10 to-teal"
-        initial={{ height: 0 }} whileInView={{ height: bars[(i + seed * 3) % 7] + '%' }} viewport={{ once: true }} transition={{ delay: i * 0.07 }} />
-    ))}
-  </div>
-);
-const shown = projects.filter(p => p.show);
+const CommandPalette = lazy(() => import('./components/CommandPalette'));
+const Terminal = lazy(() => import('./components/Terminal'));
+const Assistant = lazy(() => import('./components/Assistant'));
+const CaseStudyDialog = lazy(() => import('./components/CaseStudyDialog'));
 
-const roles = ['Data Analytics', 'Product Analytics', 'AI & ML'];
+type Mode = 'interactive' | 'recruiter';
+const MODE_KEY = 'portfolio:mode';
+
+function ScrollProgress() {
+  const { scrollYProgress } = useScroll();
+  return (
+    <motion.div
+      aria-hidden="true"
+      style={{ scaleX: scrollYProgress }}
+      className="fixed inset-x-0 top-0 z-[70] h-0.5 origin-left bg-gradient-to-r from-violet-soft via-violet to-violet-soft"
+    />
+  );
+}
+
+function CertificationsSection() {
+  return (
+    <section id="certifications" data-section className="section-shell scroll-mt-24">
+      <div className="container-pro">
+        <SectionHeading
+          kicker="Credentials"
+          title="Certifications & achievements"
+          intro="Internships, courses, job simulations and an achievement — every credential opens to a preview and download."
+        />
+        <Certificates />
+      </div>
+    </section>
+  );
+}
 
 export default function App() {
-  useEffects();
-  const hero = (delay: number) => ({ initial: { opacity: 0, y: 20 }, animate: { opacity: 1, y: 0 }, transition: { delay } });
+  const [mode, setMode] = useState<Mode>(() => {
+    try {
+      return window.localStorage.getItem(MODE_KEY) === 'recruiter' ? 'recruiter' : 'interactive';
+    } catch {
+      return 'interactive';
+    }
+  });
+  const isRecruiter = mode === 'recruiter';
+  const [loaded, setLoaded] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [terminalOpen, setTerminalOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantReady, setAssistantReady] = useState(false);
+  const [caseStudy, setCaseStudy] = useState<string | null>(null);
+  const [skillCategory, setSkillCategory] = useState(skills[0][0]);
+  const [toast, setToast] = useState('');
+  const [showTop, setShowTop] = useState(false);
+  const activeSection = useActiveSection(mode);
+  const isMac = useMemo(() => typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform), []);
+  const toastTimer = useRef<number | null>(null);
+  const modeRef = useRef(mode);
+
+  useEffect(() => {
+    let cancelled = false;
+    const finish = () => {
+      if (!cancelled) setLoaded(true);
+    };
+    const fonts = document.fonts?.ready ?? Promise.resolve();
+    const paint = new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    Promise.all([fonts, paint]).then(finish).catch(finish);
+    const fallback = window.setTimeout(finish, 1000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(fallback);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(MODE_KEY, mode);
+    } catch {
+      // Preference storage can be unavailable in private browsing; the toggle still works for the session.
+    }
+    if (modeRef.current === mode) return;
+    modeRef.current = mode;
+    setAssistantOpen(false);
+    setPaletteOpen(false);
+    setTerminalOpen(false);
+    const root = document.documentElement;
+    const previousBehavior = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    window.scrollTo(0, 0);
+    root.style.scrollBehavior = previousBehavior;
+  }, [mode]);
+
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 700);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setAssistantOpen(false);
+        setTerminalOpen(false);
+        setPaletteOpen(open => !open);
+      } else if (event.ctrlKey && (event.key === '`' || event.code === 'Backquote')) {
+        event.preventDefault();
+        setPaletteOpen(false);
+        setTerminalOpen(open => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => () => {
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+  }, []);
+
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(''), 2400);
+  }, []);
+
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
+  const openPalette = useCallback(() => {
+    setAssistantOpen(false);
+    setTerminalOpen(false);
+    setPaletteOpen(true);
+  }, []);
+  const closeTerminal = useCallback(() => setTerminalOpen(false), []);
+  const openTerminal = useCallback(() => {
+    setPaletteOpen(false);
+    setAssistantOpen(false);
+    setTerminalOpen(true);
+  }, []);
+  const closeAssistant = useCallback(() => setAssistantOpen(false), []);
+  const openAssistant = useCallback(() => {
+    setAssistantReady(true);
+    setAssistantOpen(true);
+  }, []);
+  const toggleAssistant = useCallback(() => {
+    setAssistantReady(true);
+    setAssistantOpen(open => !open);
+  }, []);
+  const openCaseStudy = useCallback((repo: string) => setCaseStudy(repo), []);
+  const closeCaseStudy = useCallback(() => setCaseStudy(null), []);
+  const toggleMode = useCallback(() => setMode(current => (current === 'interactive' ? 'recruiter' : 'interactive')), []);
+  const selectSkillCategory = useCallback((name: string) => setSkillCategory(name), []);
+  const backToTop = useCallback(() => {
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+  }, []);
+
   return (
-    <div>
-      <ScrollBar />
-      <div aria-hidden className="pointer-events-none fixed inset-0" style={{ background: 'radial-gradient(420px at var(--x,70%) var(--y,30%), #2DD4BF14, transparent)' }} />
-      <Nav />
-      <main className="relative mx-auto max-w-6xl px-5">
-        <header id="top" className="grid min-h-[88vh] items-center gap-10 py-16 lg:grid-cols-[1.6fr_1fr]">
-          <div>
-            <motion.p {...hero(0)} className="font-mono text-sm text-teal"><span className="pulse inline-block">●</span> Open to opportunities</motion.p>
-            <motion.h1 {...hero(0.1)} className="my-5 text-5xl uppercase leading-none sm:text-7xl lg:text-8xl">Amritanshu<br /><span className="text-teal">Mishra</span></motion.h1>
-            <motion.p {...hero(0.2)} className="h-6 font-mono text-sky"><Typing words={roles} /></motion.p>
-            <motion.p {...hero(0.3)} className="my-6 max-w-xl text-soft">{profile.intro}</motion.p>
-            <motion.div {...hero(0.4)} className="flex flex-wrap gap-3">
-              <a className="btn magnet bg-teal font-semibold text-bg" href="#projects">Explore My Work <ArrowRight size={16} /></a>
-              <a className="btn" href={profile.github}><Github size={16} />GitHub</a>
-              <a className="btn" href={profile.linkedin}><Linkedin size={16} />LinkedIn</a>
-              <a className="btn" href={`https://drive.google.com/file/d/${profile.resumeId}/view`} target="_blank" rel="noopener noreferrer"><Eye size={16} />View Resume</a>
-              <a className="btn" href={`https://drive.google.com/uc?export=download&id=${profile.resumeId}`}><Download size={16} />Download Resume</a>
+    <>
+      <a href="#main" className="skip-link">Skip to main content</a>
+      <Backdrop calm={isRecruiter} />
+      <ScrollProgress />
+      <Nav mode={mode} active={activeSection} onToggleMode={toggleMode} onOpenPalette={openPalette} />
+
+      <main id="main" tabIndex={-1} className="relative focus:outline-none">
+        <AnimatePresence mode="wait" initial={false}>
+          {isRecruiter ? (
+            <motion.div
+              key="recruiter"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.3, ease: EASE }}
+            >
+              <RecruiterView onOpenCaseStudy={openCaseStudy} />
             </motion.div>
-          </div>
-          <div className="float">
-            <Chart tall />
-            <div className="mt-6 grid grid-cols-3 gap-3">
-              {[[shown.length, 'projects'], [experience.length, 'internships'], [3, 'job simulations']].map(([n, l]) => (
-                <p key={l} className="font-mono text-xs text-soft"><b className="block font-head text-3xl text-ink">{n}</b>{l}</p>
-              ))}
-            </div>
-          </div>
-        </header>
-
-        <Section id="about" title="About Me">
-          <div className="grid gap-10 lg:grid-cols-[1.3fr_1fr]">
-            <div className="space-y-5 leading-relaxed text-soft">
-              <p className="font-head text-2xl leading-snug text-ink">I'm Amritanshu Mishra, a final-year Computer Science and Engineering student at CMR Technical Campus, Hyderabad, with a strong interest in <Hi>Data Analytics</Hi>, <Hi>Product Analytics</Hi> and <Hi>Artificial Intelligence</Hi>.</p>
-              <p>I enjoy working with data, uncovering meaningful patterns and transforming insights into practical solutions. Through my internships and projects, I have gained hands-on experience in <Hi>data analysis</Hi>, <Hi>machine learning</Hi>, <Hi>predictive modelling</Hi> and application development.</p>
-              <p>Beyond the technical aspects, I'm interested in understanding how products work, identifying opportunities for improvement and connecting technology with <Hi>business needs</Hi>.</p>
-              <p>I'm currently exploring opportunities where I can apply my analytical and technical skills, solve real-world problems and contribute to meaningful, data-driven products.</p>
-            </div>
-            <div>
-              <h3 className="mb-5 text-xl">Education</h3>
-              <ol className="border-l border-teal/50">
-                {education.map(([school, course, note, cgpa], i) => {
-                  const Icon = [GraduationCap, School, BookOpen][i];
-                  return (
-                    <li key={course} className="relative pb-7 pl-8">
-                      <span className="absolute -left-4 top-0 marker rounded-full border border-teal bg-bg p-1.5 text-teal"><Icon size={18} aria-hidden /></span>
-                      <h4 className="font-head font-bold">{school}</h4>
-                      <p className="text-sm text-soft">{course}<br />{note}</p>
-                      {cgpa && <p className="mt-2 inline-block rounded border border-teal px-3 py-1 font-head text-lg font-bold text-teal">CGPA {cgpa}</p>}
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          </div>
-        </Section>
-
-        <Section id="skills" title="Technical Skills">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {skills.map(([t, list]) => (
-              <div key={t} className="card"><h3 className="mb-4">{t}</h3><div className="flex flex-wrap gap-2">{list.map(s => <span key={s} className="tag">{s}</span>)}</div></div>
-            ))}
-          </div>
-        </Section>
-
-        <Section id="projects" title="Featured Projects">
-          <div className="grid gap-4 md:grid-cols-6">
-            {shown.map((p, i) => (
-              <article key={p.repo} className={`card tilt ${i < 2 ? 'md:col-span-3' : 'md:col-span-2'}`}>
-                <div className="thumb"><Chart seed={i + 1} /></div>
-                <p className="font-mono text-xs text-sky">{p.category}</p>
-                <h3 className="my-2 text-xl">{p.title}</h3>
-                <p className="mb-4 text-sm text-soft">{p.text}</p>
-                <div className="mb-4 flex flex-wrap gap-2">{p.tech.map(s => <span key={s} className="tag">{s}</span>)}</div>
-                <div className="flex gap-4 text-sm text-teal">
-                  <a className="btn" href={p.code}><Github size={15} />GitHub</a>
-                  {p.demo && <a className="btn" href={p.demo}><ExternalLink size={15} />Live demo</a>}
-                </div>
-              </article>
-            ))}
-          </div>
-        </Section>
-
-        <Section id="experience" title="Internship Experience">
-          <ol className="border-l border-teal/50">
-            {experience.map(([org, role, when]) => (
-              <li key={org} className="relative pb-8 pl-7 before:absolute before:-left-[5px] before:top-2 before:h-2.5 before:w-2.5 before:rounded-full before:bg-teal before:shadow-[0_0_12px_#2DD4BF]">
-                <p className="font-mono text-xs text-soft">{when}</p><h3 className="text-xl">{org}</h3><p className="text-soft">{role}</p>
-              </li>
-            ))}
-          </ol>
-        </Section>
-
-        <Section id="research" title="Research & Publications">
-          <div className="grid gap-4 md:grid-cols-2">
-            {papers.map((r, i) => {
-              const Icon = i ? FlaskConical : FileText;
-              return (
-                <article key={r.title} className="card flex flex-col">
-                  <div className="mb-4 flex items-center justify-between">
-                    <Icon className="text-sky" aria-hidden />
-                    <span className={`glow rounded-full border px-3 py-1 font-mono text-xs ${r.link ? 'border-green-400 text-green-400' : 'border-amber-400 text-amber-400'}`}>● {r.status}</span>
-                  </div>
-                  <h3 className="mb-3 text-xl">{r.title}</h3>
-                  <p className="mb-2 font-mono text-xs text-sky">{r.venue}</p>
-                  <p className="mb-5 text-sm text-soft">{r.text}</p>
-                  {r.link && (
-                    <div className="mt-auto flex flex-wrap gap-3">
-                      <a className="btn" href={r.link} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} />View Published Paper</a>
-                      <a className="btn" href={r.link} download target="_blank" rel="noopener noreferrer"><Download size={15} />Download PDF</a>
-                    </div>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        </Section>
-
-        <Section id="certifications" title="Certifications"><Certificates /></Section>
-
-        <Section id="contact" title="Have an Opportunity? Let's Connect.">
-          <p className="mb-8 max-w-2xl text-soft">I'm open to internships, full-time opportunities and professional collaborations in Data Analytics, Product Analytics and AI/ML. Feel free to reach out to discuss opportunities, projects or ideas.</p>
-          <div className="grid gap-4 md:grid-cols-[1fr_1.4fr]">
-            <div className="card space-y-4">
-              <h3 className="text-xl">{profile.name}</h3>
-              <a className="flex items-center gap-3 break-all hover:text-teal" href={'mailto:' + profile.email}><Mail size={18} />{profile.email}</a>
-              <p className="flex items-center gap-3"><MapPin size={18} />{profile.location}</p>
-              <a className="flex items-center gap-3 hover:text-teal" href={profile.github} target="_blank" rel="noopener noreferrer"><Github size={18} />GitHub</a>
-              <a className="flex items-center gap-3 hover:text-teal" href={profile.linkedin} target="_blank" rel="noopener noreferrer"><Linkedin size={18} />LinkedIn</a>
-            </div>
-            <ContactForm />
-          </div>
-        </Section>
+          ) : (
+            <motion.div
+              key="interactive"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.3, ease: EASE }}
+            >
+              <Hero introDone={introDone} />
+              <About />
+              <Skills category={skillCategory} onCategoryChange={selectSkillCategory} onOpenCaseStudy={openCaseStudy} />
+              <Projects onOpenCaseStudy={openCaseStudy} />
+              <Experience />
+              <Research />
+              <CertificationsSection />
+              <Contact />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </main>
-      <footer className="border-t border-line py-8 text-center text-sm text-soft">© 2026 Amritanshu Mishra</footer>
-    </div>
+
+      <Footer isMac={isMac} isRecruiter={isRecruiter} onOpenPalette={openPalette} onOpenTerminal={openTerminal} />
+
+      {!isRecruiter && <AvatarCompanion active={activeSection} />}
+
+      <AnimatePresence>
+        {showTop && (
+          <motion.button
+            key="back-to-top"
+            type="button"
+            initial={{ opacity: 0, y: 10, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10, scale: 0.9 }}
+            transition={{ duration: 0.2 }}
+            onClick={backToTop}
+            aria-label="Back to top"
+            className="icon-btn fixed bottom-[5.75rem] right-4 z-40 bg-panel/90 backdrop-blur sm:right-5"
+          >
+            <ArrowUp size={17} aria-hidden="true" />
+          </motion.button>
+        )}
+      </AnimatePresence>
+
+      {!isRecruiter && (
+        <button
+          type="button"
+          onClick={toggleAssistant}
+          aria-expanded={assistantOpen}
+          aria-label={assistantOpen ? 'Close Ask My AI assistant' : 'Ask My AI — open portfolio assistant'}
+          title="Ask My AI"
+          className="fixed bottom-5 right-4 z-50 grid h-14 w-14 place-items-center overflow-hidden rounded-full border border-violet/50 bg-panel shadow-[0_0_40px_-6px_rgb(139_92_246_/_0.7)] transition hover:scale-105 active:scale-95 sm:right-5"
+        >
+          {assistantOpen ? (
+            <X size={22} className="text-ink" aria-hidden="true" />
+          ) : (
+            <>
+              <img src={avatarAssistant} alt="" width={418} height={1000} className="h-full w-full object-cover object-[center_8%]" />
+              <span aria-hidden="true" className="absolute bottom-1.5 right-1.5 h-2.5 w-2.5 rounded-full border-2 border-panel bg-violet-soft" />
+            </>
+          )}
+        </button>
+      )}
+
+      {!isRecruiter && assistantReady && (
+        <Suspense fallback={null}>
+          <Assistant open={assistantOpen} onClose={closeAssistant} />
+        </Suspense>
+      )}
+
+      <AnimatePresence>
+        {paletteOpen && (
+          <Suspense key="palette" fallback={null}>
+            <CommandPalette
+              isRecruiter={isRecruiter}
+              onClose={closePalette}
+              onToggleMode={toggleMode}
+              onOpenCaseStudy={openCaseStudy}
+              onSelectSkill={selectSkillCategory}
+              onOpenTerminal={openTerminal}
+              onOpenAssistant={openAssistant}
+              onToast={showToast}
+            />
+          </Suspense>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {terminalOpen && (
+          <Suspense key="terminal" fallback={null}>
+            <Terminal onClose={closeTerminal} />
+          </Suspense>
+        )}
+      </AnimatePresence>
+
+      {caseStudy && (
+        <Suspense fallback={null}>
+          <CaseStudyDialog repo={caseStudy} onClose={closeCaseStudy} />
+        </Suspense>
+      )}
+
+      <AnimatePresence>
+        {toast && (
+          <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[95] flex justify-center px-4">
+            <motion.p
+              key="toast"
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              transition={{ duration: 0.2 }}
+              className="rounded-full border border-violet/40 bg-panel/95 px-4 py-2 text-sm text-ink shadow-2xl backdrop-blur"
+            >
+              {toast}
+            </motion.p>
+          </div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence onExitComplete={() => setIntroDone(true)}>
+        {!loaded && <Loader key="loader" />}
+      </AnimatePresence>
+    </>
   );
 }
